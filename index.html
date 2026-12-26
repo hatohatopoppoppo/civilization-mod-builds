@@ -342,8 +342,8 @@ function setAiOpen(open){aiPanel.hidden=!open;aiToggle.hidden=open;aiToggle.setA
 aiToggle.addEventListener("click",()=>setAiOpen(true));document.getElementById("aiClose").addEventListener("click",()=>setAiOpen(false));
 aiForm.addEventListener("submit",async e=>{e.preventDefault();let question=aiQuestion.value.trim();if(!question)return;
  if(!AI_ENDPOINT.startsWith("https://")){aiStatus.textContent="AI検索は準備中です。";return}
- aiStatus.textContent="セットを探しています…";aiReply.textContent="";aiMatches.innerHTML="";aiSubmit.disabled=true;
- try{let response=await fetch(AI_ENDPOINT+"/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question}),signal:AbortSignal.timeout(45000)});let result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"AI検索に失敗しました。");
+ aiStatus.textContent="セットを探しています…（時間がかかる場合があります）";aiReply.textContent="";aiMatches.innerHTML="";aiSubmit.disabled=true;
+ try{let response=await fetch(AI_ENDPOINT+"/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question}),signal:AbortSignal.timeout(105000)});let result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"AI検索に失敗しました。");
  if(typeof result.answer!=="string"||!Array.isArray(result.matches))throw new Error("回答の形式が正しくありません。");
  aiReply.textContent=result.answer;let matched=result.matches.filter(m=>typeof m.id==="string"&&buildsById.has(m.id)&&typeof m.reason==="string").slice(0,3);
  aiMatches.innerHTML=matched.map(m=>{let b=buildsById.get(m.id);return `<div class="ai-match"><b>${E(b.job)}：${E(b.v.label)}</b><div class="muted">${E(m.reason)}</div><button type="button" data-build-id="${E(m.id)}">このセットを見る</button></div>`}).join("");
