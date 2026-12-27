@@ -332,7 +332,47 @@ const mobBuilds=mobWeapons.flatMap(w=>{let type=(w["登録ID"].match(/^foodcraft
  let j=jobs.find(x=>x.branches.some(([b])=>b===type));if(!j)return [];
  let bname=j.branches.find(([b])=>b===type)[1];return [mobBuild(j,type,bname,w,false),mobBuild(j,type,bname,w,true)];
 });
-const builds=[...jobs.flatMap(j=>j.branches.flatMap(([b,n])=>variants.map(v=>makeBuild(j,b,n,v)))),...mageBuilds,...mobBuilds];
+const scoutJob=jobs.find(j=>j.job==="斥候");
+const quiverProfiles={
+ ammo:{title:"矢切れなんて言わせない",armor:"骨継ぎの射手",acc:"葦息の護符",skills:["bow_active_01","bow_active_04","bow_active_10","bow_passive_03","bow_passive_10"],note:"装填数が多い補給型。連射で矢を消費するので在庫も確認。"},
+ power:{title:"一発入魂！矢は大事に",armor:"骨継ぎの射手",acc:"天昇の帆章",skills:["bow_active_02","bow_active_05","bow_active_08","bow_passive_02","bow_passive_04"],note:"威力重視型は通常射撃が強い反面、引きと射撃間隔が長く、装填数も少なめ。"},
+ swift:{title:"矢の雨が降るぞ！",armor:"屍馬の行軍衣",acc:"紫晶の焦点鏡",skills:["bow_active_01","bow_active_06","bow_active_10","bow_passive_03","bow_passive_06"],note:"速射型は引きと射撃間隔が短い反面、通常射撃の威力倍率は1倍未満。矢の消費に注意。"},
+ balanced:{title:"迷ったらこれ！万能射手",armor:"骨継ぎの射手",acc:"葦息の護符",skills:["bow_active_01","bow_active_05","bow_active_08","bow_passive_04","bow_passive_06"],note:"威力・速度・収納のバランス型。"}
+};
+const bowChoices=[
+ {id:"foodcraft:combat_bow_t1",label:"石弓…じゃなくて石の弓",note:"石製の弓は作業台で製作・改良。"},
+ {key:"variant:skeleton:t3",label:"肋骨の弓で骨まで狙う",note:"モブ派生の最終強化は前段からの強化が必要。"},
+ {key:"variant:bogged_bow:t3",label:"沼蔓の長弓でじわじわ",note:"命中時の毒には発動・延長条件があります。最終強化は前段からの強化が必要。"},
+ {id:"foodcraft:oil_bow",label:"黒瀝公の大鋏弓で油まみれ",note:"黒瀝公の素材と鉄段階の弓で製作。命中時に油濡れを付与。"}
+];
+const scoutBowBuilds=bowChoices.flatMap(choice=>Object.entries(quiverProfiles).flatMap(([family,p])=>[0,1,2].map(tier=>{
+ let quiver=itemById.get(`foodcraft:quiver_${family}_t${tier}`);
+ let v={label:"",category:"おすすめ",level:[25,40,50][tier],tier:1,armor:p.armor,acc:p.acc,words:"射撃 ST 攻撃",
+  note:`${choice.note} ${p.note} 矢筒へのルーン付与は不可。武器と補助装具に付けます。装填判定や実際の装備条件はゲーム内で確認。`};
+ v.label=`${choice.label}・${quiver["名称"]}で${p.title}`;
+ let b=makeBuild(scoutJob,"bow","弓",v);
+ b.weapon=choice.id?itemById.get(choice.id):RAW.items.find(i=>i["図鑑内のキー"]===choice.key);
+ if(choice.key)b.stages=weaponStages(b.weapon);
+ b.quiver=quiver;
+ b.skills=p.skills.map(id=>skillById.get(id)).filter(s=>s&&Number(s["解放Lv"])<=v.level);
+ return b;
+})));
+const bossScoutProfiles=[
+ {label:"まずは手堅く生還作戦",level:30,armor:"屍革の番兵",acc:"編紐のお守り",words:"防御 ST",note:"被弾後の回復を狙う防具。"},
+ {label:"足を止めずに補給作戦",level:40,armor:"屍馬の行軍衣",acc:"紫晶の焦点鏡",words:"移動 ST 回復",note:"移動中のST自然回復を重視。"},
+ {label:"囲まれても帰る作戦",level:50,armor:"巨屍の重装",acc:"甲糸の腕輪",words:"防御 被弾 軽減",note:"耐久を重視。巨屍の素材は入手条件を確認。"},
+ {label:"とことん攻める作戦",level:60,armor:"骨継ぎの射手",acc:"天昇の帆章",words:"射撃 攻撃 直撃",note:"射撃系の防具効果は発動条件を確認。"}
+];
+const bossScoutWeapons=[
+ {id:"foodcraft:oil_crossbow",branch:"crossbow",name:"弩",label:"噴圧弩",note:"黒瀝公素材と鉄段階の弩で製作。命中時の甲殻剥離は発動・延長条件あり。"},
+ {id:"foodcraft:oil_knife_pouch",branch:"throwing_pouch",name:"投げナイフ",label:"黒潮の投刃帯",note:"黒瀝公素材と鉄段階の同系統武器で製作、またはボス報酬の抽選。油濡れ中の相手への投刃ダメージに補正。"}
+];
+const bossScoutBuilds=bossScoutWeapons.flatMap(w=>bossScoutProfiles.map(p=>{
+ let v={...p,label:`${w.label}の${p.label}`,category:"おすすめ",tier:2,note:`${w.note} ${p.note} 矢筒は弓向けで、この構成には含めません。`};
+ let b=makeBuild(scoutJob,w.branch,w.name,v);b.weapon=itemById.get(w.id);return b;
+}));
+const scoutBuilds=[...scoutBowBuilds,...bossScoutBuilds];
+const builds=[...jobs.flatMap(j=>[...(j.job==="斥候"?scoutBuilds:[]),...j.branches.flatMap(([b,n])=>variants.map(v=>makeBuild(j,b,n,v)))]),...mageBuilds,...mobBuilds];
 function buildId(b){return [b.job,b.branch,b.v.label].join("|")}
 const buildsById=new Map(builds.map(b=>[buildId(b),b]));
 function alternativeBuilds(b){
@@ -349,6 +389,7 @@ category.addEventListener("change",()=>{pageIndex=0;aiSelection=null;render()});
 pager.addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(!b)return;pageIndex=Number(b.dataset.page);render();content.scrollIntoView({behavior:"smooth",block:"start"})});
 function renderBuild(b){let effect=b.armor[0]?.["効果"]||"",parts=effect.split(" / "),armorEffect=parts.filter(x=>x.startsWith("2部位")||x.startsWith("4部位")).join(" / ")||effect;return `<article class="build-box"><h3><span class="tag">${E(b.v.category)}</span>${E(b.bname)}：${E(b.v.label)}</h3><p class="muted">技能候補の解放目安：Lv${b.v.level}以下。${E(b.v.note||"")}</p>
 <div class="equipment"><strong>武器</strong>${itemLine(b.weapon)}</div>
+${b.quiver?`<div class="equipment"><strong>弓用の矢筒候補（ルーン付与不可）</strong>${itemLine(b.quiver)}<p class="muted">通常射撃には威力倍率をそのまま反映。戦技では1倍を超える分の20％を反映。発射した矢ごとに装填残数を消費します。</p></div>`:""}
 ${b.shield?`<div class="equipment"><strong>小盾候補（装備条件を確認）</strong>${itemLine(b.shield)}</div>`:""}
 ${b.stages?`<details><summary>同じモブ由来の武器：骨・石・鉄・最終強化</summary>${b.stages.map(itemLine).join("")}</details>`:""}
 <div class="equipment"><strong>防具：${E(b.armor[0]?.["名称"].split("・")[0]||"未確認")}（4部位）</strong><div>${b.armor.map(i=>`${icon(i["登録ID"])}<span class="muted">${E(i["名称"].split("・").pop())}</span> `).join("")}</div><div class="muted short armor-summary">${E(armorEffect)}</div><details><summary>防具の詳細</summary><div class="muted description">${E(effect)}${b.armor[0]?.["入手方法"]?`<br><b>入手：</b>${E(b.armor[0]["入手方法"])}`:""}</div></details></div>
