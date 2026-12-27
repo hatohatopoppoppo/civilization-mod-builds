@@ -238,7 +238,7 @@ details table{table-layout:auto}td{overflow-wrap:anywhere}.catalog-list{max-heig
 <button id="aiToggle" class="ai-toggle" type="button" aria-label="AIセット検索を開く" aria-expanded="false" aria-controls="aiPanel"><span class="ai-toggle-full">何か質問がありますか？</span><span class="ai-toggle-short" aria-hidden="true">AI検索</span></button>
 <section id="aiPanel" class="ai-panel" hidden aria-label="AIセット検索">
 <div class="ai-head"><span>AIセット検索</span><button type="button" class="ai-close" id="aiClose" aria-label="閉じる">×</button></div>
-<div class="ai-body"><p class="muted">やりたいことからAIが装備とルーンを選び、近い既存セットも紹介します。質問と装備データはGoogle Geminiへ送信されます。個人情報は入力しないでください。</p>
+<div class="ai-body"><p class="muted">やりたいことからAIが装備とルーンを選び、近い既存セットも紹介します。質問は専用サーバーへ送信されます。個人情報は入力しないでください。</p>
 <form id="aiForm" class="ai-form"><label for="aiQuestion">質問</label><textarea id="aiQuestion" maxlength="500" required placeholder="例：魔導士Lv40で、ボス素材なしの詠唱重視にしたい"></textarea><button id="aiSubmit" type="submit">AIに考えてもらう</button></form>
 <div id="aiStatus" class="muted" role="status" aria-live="polite"></div><div id="aiReply" class="ai-reply"></div><div id="aiPlan"></div><div id="aiMatches"></div></div></section></aside>
 <script>"use strict";
@@ -666,7 +666,7 @@ function render(){const q=search.value.trim().toLowerCase();let shown=builds.fil
 pager.innerHTML=shown.length?`<button data-page="${pageIndex-1}" ${pageIndex===0?"disabled":""}>前へ</button><span>${pageIndex+1} / ${total} ページ</span><button data-page="${pageIndex+1}" ${pageIndex===total-1?"disabled":""}>次へ</button>`:""}
 function renderCatalog(){const q=search.value.trim().toLowerCase();const includes=o=>!q||JSON.stringify(o).toLowerCase().includes(q);let relevant=RAW.items.filter(i=>["戦闘装備","砂海の武器","モブ派生武器","モブ派生防具","補助装備"].includes(i["分類"])&&includes(i));let ss=RAW.skills.filter(s=>(current==="ALL"||s["職業"]===current)&&includes(s));let rr=RAW.runes.filter(includes);document.getElementById("catalogBody").innerHTML=`<details><summary>装備 ${relevant.length}件</summary><div class="catalog-list">${relevant.map(itemLine).join("")}</div></details><details><summary>技能 ${ss.length}件</summary><div class="catalog-list">${ss.map(skillLine).join("")}</div></details><details><summary>ルーン ${rr.length}件</summary><div class="catalog-list">${rr.map(r=>runeLine(r)).join("")}</div></details>`}
 document.getElementById("catalog").addEventListener("toggle",e=>{if(e.target.open)renderCatalog()});
-const AI_ENDPOINT="https://build-search-api-669624732655.asia-northeast1.run.app";
+const AI_ENDPOINT="https://muse-pc.tail156dce.ts.net";
 const aiToggle=document.getElementById("aiToggle"),aiPanel=document.getElementById("aiPanel"),aiForm=document.getElementById("aiForm"),aiQuestion=document.getElementById("aiQuestion"),aiStatus=document.getElementById("aiStatus"),aiReply=document.getElementById("aiReply"),aiPlan=document.getElementById("aiPlan"),aiMatches=document.getElementById("aiMatches"),aiSubmit=document.getElementById("aiSubmit");
 function setAiOpen(open){aiPanel.hidden=!open;aiToggle.hidden=open;aiToggle.setAttribute("aria-expanded",String(open));if(open)aiQuestion.focus();else aiToggle.focus()}
 aiToggle.addEventListener("click",()=>setAiOpen(true));document.getElementById("aiClose").addEventListener("click",()=>setAiOpen(false));
@@ -686,7 +686,7 @@ function renderAiProposal(plan,question){
 aiForm.addEventListener("submit",async e=>{e.preventDefault();let question=aiQuestion.value.trim();if(!question)return;
  if(!AI_ENDPOINT.startsWith("https://")){aiStatus.textContent="AI検索は準備中です。";return}
  aiStatus.textContent="AIが装備とルーンを選んでいます…（時間がかかる場合があります）";aiReply.textContent="";aiPlan.innerHTML="";aiMatches.innerHTML="";aiSubmit.disabled=true;
- try{let response=await fetch(AI_ENDPOINT+"/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question}),signal:AbortSignal.timeout(105000)});let result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"AI検索に失敗しました。");
+ try{let response=await fetch(AI_ENDPOINT+"/search",{method:"POST",headers:{"Content-Type":"application/json","X-Api-Token":"**AI_TOKEN**"},body:JSON.stringify({question}),signal:AbortSignal.timeout(105000)});let result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"AI検索に失敗しました。");
  if(typeof result.answer!=="string"||!Array.isArray(result.matches))throw new Error("回答の形式が正しくありません。");
  aiReply.textContent=result.answer;let matched=result.matches.filter(m=>m&&typeof m.id==="string"&&buildsById.has(m.id)&&typeof m.reason==="string").slice(0,3);
  const proposal=result.proposal?renderAiProposal(result.proposal,question):null;
