@@ -217,7 +217,7 @@ details table{table-layout:auto}td{overflow-wrap:anywhere}.catalog-list{max-heig
 <div class="controls" style="margin-top:8px"><select id="category" aria-label="ビルド分類"><option value="">全分類</option><option>おすすめ</option><option>汎用</option><option>テンプレ</option><option>ネタ</option><option>モブ派生</option></select>
 <input class="search-input" id="searchInput" type="search" placeholder="名称・職業・効果・条件で絞り込み">
 <span class="count" id="count"></span></div></header>
-<main><p class="note warning">遊び方のヒントとして作った<strong>構成案</strong>です。技能・ルーンは候補です。装備条件・枠数・入手条件はゲーム内で確認してください。防具効果は記載の部位数で発動します。詳しい条件は「詳細」を開いて確認できます。元の候補は職業の末尾にあります。</p>
+<main><p class="note warning">遊び方のヒントとして作った<strong>構成案</strong>です。補助装備は現在の職業Lv3・10・20・30・40で順に解放され、同じ系統は強化前後を含め1つまで。5枠合計には効果上限があります。ルーンは各装備への候補で、等級・枠・予算・排他条件や既存刻印をゲーム内で確認してください。高等級装備の初刻内容が候補と一致するとは限りません。防具効果は記載の部位数で発動します。詳しい条件は「詳細」を開いて確認できます。元の候補は職業の末尾にあります。</p>
 <div id="content"></div>
 <div class="pager" id="pager"></div>
 <details id="catalog"><summary>CSV全件の図鑑を開く（装備・技能・ルーン）</summary>
@@ -402,6 +402,32 @@ const specialBossBuilds=requestedWeapons.flatMap(([id,branch])=>{
  });
 });
 const builds=[...jobs.flatMap(j=>[...specialBossBuilds.filter(b=>b.job===j.job),...(j.job==="斥候"?scoutBuilds:[]),...j.branches.flatMap(([b,n])=>variants.map(v=>makeBuild(j,b,n,v)))]),...mageBuilds,...mobBuilds];
+function shieldRune(b){return b.shield?runeByName.get("残盾の返歌"):null}
+function accessoryPlan(b){
+ const support=["修道士","律導師"].includes(b.job), defense=(b.v.words||"").includes("防御");
+ const names=support?["白晶の祈り札","金葉の胸飾り","葦息の護符","紫晶の焦点鏡","銅心の首飾り","甲糸の腕輪","火打石の刃留め"]:
+  defense?["甲糸の腕輪","銅心の首飾り","葦息の護符","紫晶の焦点鏡","火打石の刃留め","編紐のお守り","骨珠の首飾り"]:
+  ["火打石の刃留め","葦息の護符","紫晶の焦点鏡","甲糸の腕輪","銅心の首飾り","骨珠の首飾り","編紐のお守り"];
+ const items=[],families=new Set();
+ for(const item of [b.acc,...names.map(name=>itemByName.get(name))]){
+  if(!item||item["分類"]!=="補助装備"||!item["系統ID"]||families.has(item["系統ID"]))continue;
+  families.add(item["系統ID"]);items.push(item);if(items.length===5)break;
+ }
+ if(items.length!==5)throw Error("補助装備を5系統選べません: "+b.job);
+ const used=new Set([b.runes?.[0]?.["系統"],shieldRune(b)?.["系統"]].filter(Boolean));
+ const runeNames=support?["泉滴","目盛","薄皮","銅縁","薄藍の織り","澄芽","足拍","危機の鈴"]:
+  defense?["薄皮","銅縁","目盛","薄藍の織り","澄芽","足拍","危機の鈴"]:
+  ["目盛","薄皮","銅縁","澄芽","薄藍の織り","足拍","危機の鈴"];
+ const candidates=[b.runes?.[1],...runeNames.map(name=>runeByName.get(name))].filter(Boolean);
+ return items.map(item=>{
+  const rune=candidates.find(r=>r["新規付与先"].includes("補助")&&!used.has(r["系統"]));
+  if(!rune)throw Error("補助装備ルーン候補が不足: "+b.job);
+  used.add(rune["系統"]);return {item,rune};
+ });
+}
+for(const b of builds)b.accessories=accessoryPlan(b);
+function accessoryHtml(plan){return `<p class="muted">現在の職業Lv3 → 10 → 20 → 30 → 40で順に解放。各枠のルーンは1つずつの候補です。</p>${plan.map(({item,rune},i)=>`<div class="equipment accessory-slot"><strong>補助${i+1}（Lv${[3,10,20,30,40][i]}）</strong>${itemLine(item)}${runeLine(rune,"この補助装備のルーン")}</div>`).join("")}`}
+function legacyPlan(j,b){return accessoryPlan({job:j.job,acc:itemByName.get(b.sub_equip),v:{words:["修道士","律導師"].includes(j.job)?"味方 支援":"防御"},runes:[]})}
 function buildId(b){return [b.job,b.branch,b.v.label].join("|")}
 const buildsById=new Map(builds.map(b=>[buildId(b),b]));
 function alternativeBuilds(b){
@@ -417,16 +443,15 @@ search.addEventListener("input",()=>{pageIndex=0;aiSelection=null;render();if(do
 category.addEventListener("change",()=>{pageIndex=0;aiSelection=null;render()});
 pager.addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(!b)return;pageIndex=Number(b.dataset.page);render();content.scrollIntoView({behavior:"smooth",block:"start"})});
 function renderBuild(b){let effect=b.armor[0]?.["効果"]||"",parts=effect.split(" / "),armorEffect=parts.filter(x=>x.startsWith("2部位")||x.startsWith("4部位")).join(" / ")||effect;return `<article class="build-box"><h3><span class="tag">${E(b.v.category)}</span>${E(b.bname)}：${E(b.v.label)}</h3><p class="muted">技能候補の解放目安：Lv${b.v.level}以下。${E(b.v.note||"")}</p>
-<div class="equipment"><strong>武器</strong>${itemLine(b.weapon)}</div>
+<div class="equipment"><strong>武器</strong>${itemLine(b.weapon)}${runeLine(b.runes[0],"この武器のルーン")}</div>
 ${b.quiver?`<div class="equipment"><strong>弓用の矢筒候補（ルーン付与不可）</strong>${itemLine(b.quiver)}<p class="muted">通常射撃には威力倍率をそのまま反映。戦技では1倍を超える分の20％を反映。発射した矢ごとに装填残数を消費します。</p></div>`:""}
-${b.shield?`<div class="equipment"><strong>小盾候補（装備条件を確認）</strong>${itemLine(b.shield)}</div>`:""}
+${b.shield?`<div class="equipment"><strong>小盾候補（装備条件を確認）</strong>${itemLine(b.shield)}${runeLine(shieldRune(b),"この小盾のルーン")}</div>`:""}
 ${b.stages?`<details><summary>同じモブ由来の武器：骨・石・鉄・最終強化</summary>${b.stages.map(itemLine).join("")}</details>`:""}
 <div class="equipment"><strong>防具：${E(armorLabel(b))}（4部位）</strong><div>${b.armor.map(i=>`${icon(i["登録ID"])}<span class="muted">${E(i["名称"].split("・").pop())}</span> `).join("")}</div><div class="muted short armor-summary">${E(armorEffect)}</div><details><summary>防具の詳細</summary><div class="muted description">${E(effect)}${b.armor[0]?.["入手方法"]?`<br><b>入手：</b>${E(b.armor[0]["入手方法"])}`:""}</div></details></div>
-<div class="equipment"><strong>補助装備候補</strong>${itemLine(b.acc)}</div>
+<div class="equipment"><strong>補助装備5枠とおすすめルーン</strong>${accessoryHtml(b.accessories)}</div>
 <details><summary>技能候補 ${b.skills.length}件（Lv${b.v.level}以下）</summary>${b.skills.map(skillLine).join("")}</details>
-<strong>ルーン候補</strong>${b.runes.map((r,i)=>runeLine(r,i===0?"武器向け":"補助向け")).join("")}
-<details><summary>代用・別のセットを見る</summary><p class="muted">同じ職業・武器種の別案です。防具や効果、技能Lvは異なります。素材と装備条件はゲーム内で確認してください。</p>${alternativeBuilds(b).map(a=>`<div class="ai-match"><b>${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(armorLabel(a))}（4部位） / 補助：${E(a.acc["名称"])} / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></article>`}
-function legacyHtml(j){const old=RAW.legacy.find(x=>x.job===j.job);if(!old)return "";let alternatives=j.branches.map(([branch])=>builds.find(b=>b.job===j.job&&b.branch===branch&&b.v.label==="はじめてのおつかい装備")).filter(Boolean);return `<details><summary>元HTMLの構成・候補（参考、${old.builds.length}構成）</summary><p class="muted">元データをそのまま掲載。武器の指定がなく、異なる武器系統や高レア装備が序盤候補に混在するため、実用時は条件を再確認してください。</p>${old.builds.map(b=>`<div class="build-box"><h3>${E(b.mode)}</h3><strong>防具</strong>${itemLine(itemByName.get(b.armor))}<strong>補助装備</strong>${itemLine(itemByName.get(b.sub_equip))}<details><summary>元の技能候補</summary>${b.skills.map(s=>skillById.get(s.id)).filter(Boolean).map(skillLine).join("")}</details><details><summary>元のルーン候補</summary>${b.runes.map(r=>runeById.get(r.id)).filter(Boolean).map(r=>runeLine(r)).join("")}</details><details><summary>代用・別のセットを見る</summary><p class="muted">元の構成には武器の指定がないため、武器種ごとの別案です。効果や装備条件は異なります。</p>${alternatives.map(a=>`<div class="ai-match"><b>${E(a.bname)}：${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(a.armor[0]["名称"].split("・")[0])}（4部位） / 補助：${E(a.acc["名称"])} / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></div>`).join("")}<details><summary>元の防具・補助装備候補</summary>${[...old.armor_candidates,...old.sub_candidates].map(i=>itemByName.get(i.name)).filter(Boolean).map(itemLine).join("")}</details></details>`}
+<details><summary>代用・別のセットを見る</summary><p class="muted">同じ職業・武器種の別案です。防具や効果、技能Lvは異なります。素材と装備条件はゲーム内で確認してください。</p>${alternativeBuilds(b).map(a=>`<div class="ai-match"><b>${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(armorLabel(a))}（4部位） / 補助：${E(a.acc["名称"])}ほか4点 / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></article>`}
+function legacyHtml(j){const old=RAW.legacy.find(x=>x.job===j.job);if(!old)return "";let alternatives=j.branches.map(([branch])=>builds.find(b=>b.job===j.job&&b.branch===branch&&b.v.label==="はじめてのおつかい装備")).filter(Boolean);return `<details><summary>元HTMLの構成・候補（参考、${old.builds.length}構成）</summary><p class="muted">元の構成には武器の指定がありません。武器を選んでから適性に合うルーンを確認してください。補助5枠とルーンは追加した提案です。高レア装備や技能の条件は再確認してください。</p>${old.builds.map(b=>`<div class="build-box"><h3>${E(b.mode)}</h3><strong>防具</strong>${itemLine(itemByName.get(b.armor))}<strong>補助装備5枠とおすすめルーン</strong>${accessoryHtml(legacyPlan(j,b))}<details><summary>元の技能候補</summary>${b.skills.map(s=>skillById.get(s.id)).filter(Boolean).map(skillLine).join("")}</details><details><summary>元のルーン候補</summary>${b.runes.map(r=>runeById.get(r.id)).filter(Boolean).map(r=>runeLine(r)).join("")}</details><details><summary>代用・別のセットを見る</summary><p class="muted">元の構成には武器の指定がないため、武器種ごとの別案です。効果や装備条件は異なります。</p>${alternatives.map(a=>`<div class="ai-match"><b>${E(a.bname)}：${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(a.armor[0]["名称"].split("・")[0])}（4部位） / 補助：${E(a.acc["名称"])} / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></div>`).join("")}<details><summary>元の防具・補助装備候補</summary>${[...old.armor_candidates,...old.sub_candidates].map(i=>itemByName.get(i.name)).filter(Boolean).map(itemLine).join("")}</details></details>`}
 function render(){const q=search.value.trim().toLowerCase();let shown=builds.filter(b=>(!aiSelection||aiSelection.has(buildId(b)))&&(current==="ALL"||current===b.job)&&(!category.value||b.v.category===category.value)&&(!q||JSON.stringify(b).toLowerCase().includes(q)));let total=Math.max(1,Math.ceil(shown.length/pageSize));pageIndex=Math.min(pageIndex,total-1);let visible=shown.slice(pageIndex*pageSize,(pageIndex+1)*pageSize);document.getElementById("count").textContent=shown.length+" / "+builds.length+" 構成";content.innerHTML=(aiSelection?`<p>選んだセット <button class="ai-reset" id="aiReset">全セットに戻る</button></p>`:"")+ (jobs.map(j=>{let arr=visible.filter(b=>b.job===j.job);if(!arr.length)return "";return `<section class="job-card"><div class="job-header"><span class="job-title">${E(j.job)}</span><span class="job-role">${E(j.role)} / このページに${arr.length}構成</span></div><div class="builds-grid">${arr.map(renderBuild).join("")}</div>${!q&&!category.value&&!aiSelection?legacyHtml(j):""}</section>`}).join("")||`<div class="empty-state">該当する構成はありません。</div>`);
 pager.innerHTML=shown.length?`<button data-page="${pageIndex-1}" ${pageIndex===0?"disabled":""}>前へ</button><span>${pageIndex+1} / ${total} ページ</span><button data-page="${pageIndex+1}" ${pageIndex===total-1?"disabled":""}>次へ</button>`:""}
 function renderCatalog(){const q=search.value.trim().toLowerCase();const includes=o=>!q||JSON.stringify(o).toLowerCase().includes(q);let relevant=RAW.items.filter(i=>["戦闘装備","砂海の武器","モブ派生武器","モブ派生防具","補助装備"].includes(i["分類"])&&includes(i));let ss=RAW.skills.filter(s=>(current==="ALL"||s["職業"]===current)&&includes(s));let rr=RAW.runes.filter(includes);document.getElementById("catalogBody").innerHTML=`<details><summary>装備 ${relevant.length}件</summary><div class="catalog-list">${relevant.map(itemLine).join("")}</div></details><details><summary>技能 ${ss.length}件</summary><div class="catalog-list">${ss.map(skillLine).join("")}</div></details><details><summary>ルーン ${rr.length}件</summary><div class="catalog-list">${rr.map(r=>runeLine(r)).join("")}</div></details>`}
