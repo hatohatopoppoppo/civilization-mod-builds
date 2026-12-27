@@ -175,8 +175,13 @@
 :root{--bg:#f4f6fb;--panel:#fff;--panel-2:#f8faff;--text:#172943;--muted:#425a77;--accent:#175b94;--accent-2:#9b4c00;--border:#c7d4e4;--tag-active:#175b94}
 body{line-height:1.6}header{position:relative;background:#e7f0fb;backdrop-filter:none}
 header h1{color:#14395f;font-size:1.4rem}.job-btn.active{color:#fff}.job-card{box-shadow:0 3px 14px #253c5814}
-.builds-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+main{max-width:1800px}
+.builds-grid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){.builds-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:900px){.builds-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1200px){.builds-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .build-box h3{color:#234f7b;font-size:1.08rem}.build-box{background:#fff;border-color:#c3d3e6;box-shadow:0 2px 6px #193c5f0d}
+.build-box,.entry>div{min-width:0;overflow-wrap:anywhere}
 .build-box details{background:#f4f8fd}.job-header{gap:8px}.job-role{color:#805000}
 .icon{width:32px;height:32px;object-fit:contain;vertical-align:middle;image-rendering:pixelated;margin-right:5px}
 .entry{display:flex;align-items:flex-start;gap:4px;margin:6px 0}.entry .icon{flex:none}
@@ -188,6 +193,7 @@ details table{table-layout:auto}td{overflow-wrap:anywhere}.catalog-list{max-heig
 .rune-card{padding:8px;background:#eef7f4;border-left:3px solid #278064;border-radius:6px;margin:6px 0}
 .rune-card b{color:#135b46}.rune-label{font-size:.8rem;font-weight:700;color:#205d4b}
 .rune-card details,.entry details{padding:4px 8px;margin:5px 0}.rune-card summary,.entry summary{font-size:.82rem}
+.accessory-group{margin:8px 0}.accessory-preview{display:block;margin-top:5px}.accessory-preview .icon{width:24px;height:24px;margin-right:2px}
 .short{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .armor-summary{-webkit-line-clamp:4}
 .pager{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:20px}
@@ -404,16 +410,55 @@ const specialBossBuilds=requestedWeapons.flatMap(([id,branch])=>{
 });
 const builds=[...jobs.flatMap(j=>[...specialBossBuilds.filter(b=>b.job===j.job),...(j.job==="斥候"?scoutBuilds:[]),...j.branches.flatMap(([b,n])=>variants.map(v=>makeBuild(j,b,n,v)))]),...mageBuilds,...mobBuilds];
 function shieldRune(b){return b.shield?runeByName.get("残盾の返歌"):null}
+function accessoryFamily(item){return item["系統ID"]||(item["登録ID"].startsWith("foodcraft:accessory_asbestos_")?"石綿大羊・系統未確認":"")}
+const accessoryCaps={"最大HP":6,"与ダメージ":8,"被ダメージ軽減":6,"最大ST":15,"ST自然回復":10,"回復量":12};
+function accessoryStats(item){
+ const result={};
+ for(const part of item["効果"].normalize("NFKC").split(" / 5枠合計")[0].split("/")){
+  const m=part.trim().match(/^(最大HP|最大体力|与ダメージ|攻撃力|被ダメージ軽減|最大ST|ST自然回復|回復量)\s*\+\s*([\d.]+)/);
+  if(m){const key=m[1]==="最大体力"?"最大HP":m[1]==="攻撃力"?"与ダメージ":m[1];result[key]=(result[key]||0)+Number(m[2])}
+ }
+ return result;
+}
 function accessoryPlan(b){
- const support=["修道士","律導師"].includes(b.job), defense=(b.v.words||"").includes("防御");
+ const support=["修道士","律導師"].includes(b.job)||(b.v.words||"").includes("味方"), defense=(b.v.words||"").includes("防御");
  const names=support?["白晶の祈り札","金葉の胸飾り","葦息の護符","紫晶の焦点鏡","銅心の首飾り","甲糸の腕輪","火打石の刃留め"]:
   defense?["甲糸の腕輪","銅心の首飾り","葦息の護符","紫晶の焦点鏡","火打石の刃留め","編紐のお守り","骨珠の首飾り"]:
   ["火打石の刃留め","葦息の護符","紫晶の焦点鏡","甲糸の腕輪","銅心の首飾り","骨珠の首飾り","編紐のお守り"];
- const items=[],families=new Set();
- for(const item of [b.acc,...names.map(name=>itemByName.get(name))]){
-  if(!item||item["分類"]!=="補助装備"||!item["系統ID"]||families.has(item["系統ID"]))continue;
-  families.add(item["系統ID"]);items.push(item);if(items.length===5)break;
+ const groups=support?[
+  ["熾瀝の心瓶","天涙の環","終息の祈章","魂灰の小香炉"],
+  ["竜界の星盤","霜白の氷鏡","虚歩の門章","膠王の澄珠"],
+  ["黒瀝公の印章","冥星の胸飾り","共鳴銅鑼の護符","白綿の留め金"],
+  ["絡糸の織冠","厄彩の薬珠","沼王の苔珠","洞毒の糸護符"]
+ ]:defense?[
+  ["黒瀝公の印章","冥星の胸飾り","終息の祈章","共鳴銅鑼の護符"],
+  ["霜白の骨紋","黒骸の鎖環","屍王の縫合札","深響の共鳴核"],
+  ["竜界の星盤","膠王の澄珠","虚歩の門章","霜白の氷鏡"],
+  ["竜鱗の心飾り","瀝圧の黒玻璃","天昇の帆章","砂玻璃の刃留め"]
+ ]:[
+  ["天昇の帆章","凋王の結環","瀝圧の黒玻璃","竜鱗の心飾り"],
+  ["黒瀝公の印章","冥星の胸飾り","終息の祈章","共鳴銅鑼の護符"],
+  ["竜界の星盤","膠王の澄珠","霜白の氷鏡","虚歩の門章"],
+  ["黒骸の王印","弩王の機章","洞毒の藍珠","百骨の狙環","熾王の火環"]
+ ];
+ const items=[],families=new Set(),totals={};
+ function add(item){
+  if(!item||item["分類"]!=="補助装備")return false;
+  const family=accessoryFamily(item),stats=accessoryStats(item);
+  if(!family||families.has(family)||Object.keys(stats).some(k=>(totals[k]||0)+stats[k]>accessoryCaps[k]))return false;
+  families.add(family);for(const k of Object.keys(stats))totals[k]=(totals[k]||0)+stats[k];items.push(item);return true;
  }
+ add(b.acc);
+ if(Number(b.v.level)>=40){
+  const seed=[...(b.job+"|"+(b.v.label||""))].reduce((n,c)=>(n*33+c.charCodeAt(0))>>>0,5381);
+  if(b.weapon?.["登録ID"].startsWith("foodcraft:asbestos_ram_"))
+   add(itemByName.get(support?"双相の瞳飾り":defense?"白綿の留め金":"脱綿の角拍車"));
+  for(let n=0;n<groups.length&&items.length<5;n++){
+   const group=groups[n],start=(seed>>>(n*4))%group.length;
+   for(let i=0;i<group.length;i++)if(add(itemByName.get(group[(start+i)%group.length])))break;
+  }
+ }
+ for(const name of names){if(items.length===5)break;add(itemByName.get(name))}
  if(items.length!==5)throw Error("補助装備を5系統選べません: "+b.job);
  const used=new Set([b.runes?.[0]?.["系統"],shieldRune(b)?.["系統"]].filter(Boolean));
  const runeNames=support?["泉滴","目盛","薄皮","銅縁","薄藍の織り","澄芽","足拍","危機の鈴"]:
@@ -427,7 +472,7 @@ function accessoryPlan(b){
  });
 }
 for(const b of builds)b.accessories=accessoryPlan(b);
-function accessoryHtml(plan){return `<p class="muted">現在の職業Lv3 → 10 → 20 → 30 → 40で順に解放。各枠のルーンは1つずつの候補です。</p>${plan.map(({item,rune},i)=>`<div class="equipment accessory-slot"><strong>補助${i+1}（Lv${[3,10,20,30,40][i]}）</strong>${itemLine(item)}${runeLine(rune,"この補助装備のルーン")}</div>`).join("")}`}
+function accessoryHtml(plan){return `<details class="accessory-group"><summary>補助装備・ルーン（5枠）<span class="accessory-preview">${plan.map(({item})=>itemIcon(item)).join("")}</span></summary><p class="muted">現在の職業Lv3 → 10 → 20 → 30 → 40で順に解放。各枠のルーンは1つずつの候補です。${plan.some(({item})=>!item["系統ID"])?"石綿大羊の装具は系統IDの記載がないため、併用条件をゲーム内で確認してください。":""}</p>${plan.map(({item,rune},i)=>`<div class="equipment accessory-slot"><strong>補助${i+1}（Lv${[3,10,20,30,40][i]}）</strong>${itemLine(item)}${runeLine(rune,"この補助装備のルーン")}</div>`).join("")}</details>`}
 function legacyPlan(j,b){return accessoryPlan({job:j.job,acc:itemByName.get(b.sub_equip),v:{words:["修道士","律導師"].includes(j.job)?"味方 支援":"防御"},runes:[]})}
 function buildId(b){return [b.job,b.branch,b.v.label].join("|")}
 const buildsById=new Map(builds.map(b=>[buildId(b),b]));
@@ -449,7 +494,7 @@ ${b.quiver?`<div class="equipment"><strong>弓用の矢筒候補（ルーン付�
 ${b.shield?`<div class="equipment"><strong>小盾候補（装備条件を確認）</strong>${itemLine(b.shield)}${runeLine(shieldRune(b),"この小盾のルーン")}</div>`:""}
 ${b.stages?`<details><summary>同じモブ由来の武器：骨・石・鉄・最終強化</summary>${b.stages.map(itemLine).join("")}</details>`:""}
 <div class="equipment"><strong>防具：${E(armorLabel(b))}（4部位）</strong><div>${b.armor.map(i=>`${icon(i["登録ID"])}<span class="muted">${E(i["名称"].split("・").pop())}</span> `).join("")}</div><div class="muted short armor-summary">${E(armorEffect)}</div><details><summary>防具の詳細</summary><div class="muted description">${E(effect)}${b.armor[0]?.["入手方法"]?`<br><b>入手：</b>${E(b.armor[0]["入手方法"])}`:""}</div></details></div>
-<div class="equipment"><strong>補助装備5枠とおすすめルーン</strong>${accessoryHtml(b.accessories)}</div>
+<div class="equipment">${accessoryHtml(b.accessories)}</div>
 <details><summary>技能候補 ${b.skills.length}件（Lv${b.v.level}以下）</summary>${b.skills.map(skillLine).join("")}</details>
 <details><summary>代用・別のセットを見る</summary><p class="muted">同じ職業・武器種の別案です。防具や効果、技能Lvは異なります。素材と装備条件はゲーム内で確認してください。</p>${alternativeBuilds(b).map(a=>`<div class="ai-match"><b>${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(armorLabel(a))}（4部位） / 補助：${E(a.acc["名称"])}ほか4点 / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></article>`}
 function legacyHtml(j){const old=RAW.legacy.find(x=>x.job===j.job);if(!old)return "";let alternatives=j.branches.map(([branch])=>builds.find(b=>b.job===j.job&&b.branch===branch&&b.v.label==="はじめてのおつかい装備")).filter(Boolean);return `<details><summary>元HTMLの構成・候補（参考、${old.builds.length}構成）</summary><p class="muted">元の構成には武器の指定がありません。武器を選んでから適性に合うルーンを確認してください。補助5枠とルーンは追加した提案です。高レア装備や技能の条件は再確認してください。</p>${old.builds.map(b=>`<div class="build-box"><h3>${E(b.mode)}</h3><strong>防具</strong>${itemLine(itemByName.get(b.armor))}<strong>補助装備5枠とおすすめルーン</strong>${accessoryHtml(legacyPlan(j,b))}<details><summary>元の技能候補</summary>${b.skills.map(s=>skillById.get(s.id)).filter(Boolean).map(skillLine).join("")}</details><details><summary>元のルーン候補</summary>${b.runes.map(r=>runeById.get(r.id)).filter(Boolean).map(r=>runeLine(r)).join("")}</details><details><summary>代用・別のセットを見る</summary><p class="muted">元の構成には武器の指定がないため、武器種ごとの別案です。効果や装備条件は異なります。</p>${alternatives.map(a=>`<div class="ai-match"><b>${E(a.bname)}：${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(a.armor[0]["名称"].split("・")[0])}（4部位） / 補助：${E(a.acc["名称"])} / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></div>`).join("")}<details><summary>元の防具・補助装備候補</summary>${[...old.armor_candidates,...old.sub_candidates].map(i=>itemByName.get(i.name)).filter(Boolean).map(itemLine).join("")}</details></details>`}
