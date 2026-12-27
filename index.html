@@ -193,9 +193,11 @@ details table{table-layout:auto}td{overflow-wrap:anywhere}.catalog-list{max-heig
 .rune-card{padding:8px;background:#eef7f4;border-left:3px solid #278064;border-radius:6px;margin:6px 0}
 .rune-card b{color:#135b46}.rune-label{font-size:.8rem;font-weight:700;color:#205d4b}
 .rune-card details,.entry details{padding:4px 8px;margin:5px 0}.rune-card summary,.entry summary{font-size:.82rem}
+.build-purpose{background:#edf5ff;border-left:3px solid #3475ad;border-radius:4px;padding:8px;margin:8px 0;color:#173b5b;font-size:.88rem}
+.build-guide ul{padding-left:1.2em;margin:4px 0 10px}.build-guide li{margin:4px 0}
 .accessory-group{margin:8px 0}.accessory-preview{display:block;margin-top:5px}.accessory-preview .icon{width:24px;height:24px;margin-right:2px}
 .short{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.armor-summary{-webkit-line-clamp:4}
+.armor-summary{white-space:pre-wrap;overflow-wrap:anywhere}
 .pager{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:20px}
 .pager button{background:#175b94;border:1px solid #175b94;border-radius:6px;padding:8px 14px;color:#fff;cursor:pointer}
 .pager button:disabled{background:#e0e6ed;color:#5a6b80;border-color:#c4cdd8;cursor:not-allowed}
@@ -350,9 +352,10 @@ const assets={"icons/foodcraft_accessory_amethyst_focus_lens.png":1,"icons/foodc
 function icon(id,skill=false){if(!id)return "";const stem=skill?id:id.replace(":","_"); const dir=skill?"skill-icons":"icons";const ext=assets[dir+"/"+stem+".png"]?"png":assets[dir+"/"+stem+".svg"]?"svg":"";return ext?`<img class="icon" loading="lazy" src="${encode(dir+"/"+stem+"."+ext)}" alt="">`:""}
 function itemIcon(i){if(!i)return "";if(i["分類"]==="モブ派生武器"){let m=(i["図鑑内のキー"]||"").match(/^variant:(.+):t\d+$/), w=(i["登録ID"]||"").match(/^foodcraft:combat_(.+)_t\d+$/);if(m&&w){let specific=`foodcraft:combat_mob_${m[1]}_${w[1]}_weapon`, general=`foodcraft:combat_mob_${m[1]}_weapon`;return icon(general)||icon(specific)}}return icon(i["登録ID"])}
 function itemSummary(i){let parts=(i["効果"]||"").split(" / ");let unique=parts.find(x=>x.startsWith("固有効果：")||x.startsWith("固有技能〈"));if(unique)return unique;if(i["登録ID"].startsWith("foodcraft:asbestos_ram_"))return parts.filter(x=>/^(纏綿中|脱綿中|自分以外の味方|命中地点から)/.test(x)).join(" / ");if(i["登録ID"].startsWith("foodcraft:cockatrice_")){let effect=parts.find(x=>/^命中時/.test(x));if(effect)return effect}let useful=parts.find(x=>!/使用しても耐久|由来.*初期火力|鍛造テーブル|改良は|5枠合計|通常殴打の実命中/.test(x));return useful||i["説明"]||""}
-function itemLine(i){if(!i)return `<span class="muted">該当装備なし</span>`;return `<div class="entry">${itemIcon(i)}<div><b>${E(i["名称"])}</b> <span class="muted">${E(i["レアリティ"])}</span><div class="muted short">${E(itemSummary(i))}</div><details><summary>装備の詳細</summary><span class="muted description">${E(i["説明"])} ${E(i["効果"])}${i["入手方法"]?`<br><b>入手：</b>${E(i["入手方法"])}`:""}</span></details></div></div>`}
-function skillLine(s){return `<div class="entry">${icon(s["技能ID"],true)}<div><b>${E(s["名称"])}</b> <span class="muted">${E(s["種類"])} / Lv${E(s["解放Lv"])}${Number(s["詠唱秒"])>0?` / 基礎詠唱 ${E(s["詠唱秒"])}秒`:""}</span><div class="muted short">${E(s["説明"])}</div><details><summary>技能の詳細</summary><span class="muted description">${E(s["説明"])}</span></details></div></div>`}
-function runeLine(r,target=""){let i=runeItems.get(r.ID);return `<div class="rune-card"><div class="entry">${icon(i?.["登録ID"])}<div><span class="rune-label">${E(target)}</span> <b>${E(r["名称"])}</b> <span class="muted">${E(r["等級"])} / ${E(r["系統"])}</span><div class="muted short"><b>いつ：</b>${E(r["条件"])}</div><div class="muted short"><b>どうなる：</b>${E(r["効果"])}</div><details><summary>適合・制限などの詳細</summary><div class="muted description"><b>適合：</b>${E(r["適合装備"])}<br><b>付与先：</b>${E(r["新規付与先"])}<br><b>条件：</b>${E(r["条件"])}<br><b>効果：</b>${E(r["効果"])}<br><b>制限：</b>${E(r["制限"]||"記載なし")}<br><b>再発動：</b>${E(r["再発動秒"])}秒</div></details></div></div></div>`}
+function itemEffect(i){return i?.["分類"]==="補助装備"?(i["効果"]||"").split(" / 5枠合計")[0]:itemSummary(i)}
+function itemLine(i){if(!i)return `<span class="muted">該当装備なし</span>`;return `<div class="entry">${itemIcon(i)}<div><b>${E(i["名称"])}</b> <span class="muted">${E(i["レアリティ"])}</span><div class="muted description">${E(itemEffect(i))}</div><details><summary>装備の全効果・入手方法</summary><span class="muted description">${E(i["説明"])} ${E(i["効果"])}${i["入手方法"]?`<br><b>入手：</b>${E(i["入手方法"])}`:""}</span></details></div></div>`}
+function skillLine(s){return `<div class="entry">${icon(s["技能ID"],true)}<div><b>${E(s["名称"])}</b> <span class="muted">${E(s["種類"])} / Lv${E(s["解放Lv"])}${Number(s["詠唱秒"])>0?` / 基礎詠唱 ${E(s["詠唱秒"])}秒`:""}</span><div class="muted description">${E(s["説明"])}</div></div></div>`}
+function runeLine(r,target=""){let i=runeItems.get(r.ID);return `<div class="rune-card"><div class="entry">${icon(i?.["登録ID"])}<div><span class="rune-label">${E(target)}</span> <b>${E(r["名称"])}</b> <span class="muted">${E(r["等級"])} / ${E(r["系統"])}</span><div class="muted description"><b>いつ：</b>${E(r["条件"])}</div><div class="muted description"><b>どうなる：</b>${E(r["効果"])}</div><details><summary>適合・制限などの詳細</summary><div class="muted description"><b>適合：</b>${E(r["適合装備"])}<br><b>付与先：</b>${E(r["新規付与先"])}<br><b>条件：</b>${E(r["条件"])}<br><b>効果：</b>${E(r["効果"])}<br><b>制限：</b>${E(r["制限"]||"記載なし")}<br><b>再発動：</b>${E(r["再発動秒"])}秒</div></details></div></div></div>`}
 const jobs=[
  {job:"戦士",role:"近接・ガード",branches:[["sword","剣"],["spear","槍"],["hand_axe","手斧"]],common:"warrior_common",base:"玻璃鎌の軽鎧",party:"海晶の護衛"},
  {job:"斥候",role:"射撃・機動",branches:[["bow","弓"],["crossbow","弩"],["throwing_pouch","投げナイフ"]],common:"scout_common",base:"骨継ぎの射手",party:"略奪の斥候"},
@@ -599,16 +602,66 @@ nav.addEventListener("click",e=>{let b=e.target.closest("button");if(!b)return;c
 search.addEventListener("input",()=>{pageIndex=0;aiSelection=null;render();if(document.getElementById("catalog").open)renderCatalog()});
 category.addEventListener("change",()=>{pageIndex=0;aiSelection=null;render()});
 pager.addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(!b)return;pageIndex=Number(b.dataset.page);render();content.scrollIntoView({behavior:"smooth",block:"start"})});
+function buildFocus(b){
+ const label=b.v.label, words=b.v.words||"";
+ if(label.includes("水もしたたる"))return "水中での行動を楽しむ案です。防具の水中限定効果と、使う技能の条件を確認しましょう。";
+ if(label.includes("砂だらけ"))return "砂上の移動や空腹対策を楽しむ、探索寄りの組み合わせです。";
+ if(label.includes("ここから動かん"))return "同じ場所にとどまる戦い方を想定した案です。防具の効果には待機時間があります。";
+ if(b.quiver){
+  const id=b.quiver["登録ID"];
+  if(id.includes("quiver_ammo_"))return "矢の補給と装填数を重視した射手向け。連射すると残弾も減るため、持ち込む矢に気を配ります。";
+  if(id.includes("quiver_power_"))return "一射の威力を重視する射手向け。引きや射撃間隔、装填数とのバランスを見て使います。";
+  if(id.includes("quiver_swift_"))return "素早い射撃を楽しむ射手向け。威力倍率と矢の消費量も確認しておきましょう。";
+  return "威力・速度・装填のバランスを見ながら戦う、弓と矢筒の組み合わせです。";
+ }
+ if(b.shield)return "モブ由来の小盾を防御候補にした案です。副手での持ち方と、盾の効果が発動する条件を確認します。";
+ if(b.stages)return /防御|被弾/.test(words)?"モブ由来の武器を使いながら、生存も意識した組み合わせです。武器の固有効果と防具の条件を見比べて使います。":"モブ由来の武器を主役にした案です。固有効果が出る状況に合わせて、技能と防具を選んでいます。";
+ if(label.includes("当てたら次は早口"))return "魔法を命中させた後の「残響」で、次の詠唱を短縮する魔導士向けの入門案です。";
+ if(label.includes("中断してもめげない"))return "詠唱を中断されたときの立て直しを考えた魔導士向けの案です。短縮や中断防止にはそれぞれ条件があります。";
+ if(label.includes("歩いて息切れ回復"))return "移動中のST自然回復と、命中後の詠唱短縮を組み合わせた魔導士向けの案です。";
+ if(label.includes("骨杖デビュー"))return "最初の大杖と低レベル技能を使い、攻撃と詠唱後のST回復を覚える魔導士向けの案です。";
+ if(label.includes("火と氷でお手軽"))return "火と氷の基礎魔法を使い分ける魔導士向けの案です。STの回復と耐久にも目を配ります。";
+ if(label.includes("石杖に持ち替え"))return "石の大杖と複数の属性魔法を試す案です。中断した詠唱の引き継ぎは常時短縮ではありません。";
+ if(label.includes("まずは生き延びよう")||label.includes("まずは手堅く"))return "まずは被弾への備えを用意し、武器の使い方に慣れることを狙った構成です。";
+ if(label.includes("走って息を整える")||label.includes("足を止めずに補給"))return "移動中のST自然回復を意識した構成です。移動を挟みながら技能を使いたいときの候補です。";
+ if(label.includes("おそろいボス素材"))return "ボス由来の武器と防具をそろえる案です。それぞれの素材とセット効果の発動条件が必要です。";
+ if(label.includes("みんなで挑む")||label.includes("ひとりじゃない"))return "味方と行動する場面も視野に入れた構成です。支援効果には対象や距離などの条件があります。";
+ if(label.includes("囲まれても帰る")||label.includes("ぜったいおうち"))return "倒されにくさを重視したいときの候補です。防具と補助装備の耐久に関わる効果を確認しましょう。";
+ if(label.includes("とことん攻める")||label.includes("ラスボスにごあいさつ"))return "強敵との戦いを見据え、攻撃に関わる効果を試したい方向けの案です。";
+ if(label.includes("スタミナ貯金"))return "STをやりくりして長く戦いたいときの案です。回復や移動に関わる条件を確認して使います。";
+ if(label.includes("はじめてのおつかい"))return "低レベルの技能と基礎武器から試せる入門用の案です。防具や装具の素材は個別に確認してください。";
+ if(label.includes("育ちざかり"))return "基礎武器から強化を進めながら、攻撃とSTの両方を整えたいときの案です。";
+ if(label.includes("困ったらこれ"))return "武器の特徴を軸に、攻撃に関わる技能や装具を組み合わせた基本案です。";
+ if(/味方|支援/.test(words))return "味方との行動も考えながら、選んだ武器と支援系の候補を試す構成です。";
+ if(/防御|被弾/.test(words))return "防御や被弾後の立て直しを意識して、武器・防具・技能を組み合わせています。";
+ return "選んだ武器の特徴を軸に、技能と装具を組み合わせた構成です。";
+}
+function describeBuild(b){
+ const skill=b.skills[0]?.["名称"],quiver=b.quiver?`、矢筒「${b.quiver["名称"]}」`:"",shield=b.shield?`、小盾「${b.shield["名称"]}」`:"";
+ return `${buildFocus(b)}「${b.weapon["名称"]}」と防具「${armorLabel(b)}」${quiver}${shield}を使い、装具「${b.acc["名称"]}」（${itemEffect(b.acc)}）${skill?`と技能「${skill}」`:""}を組み合わせます。`;
+}
+function buildGuideHtml(b,armorEffect){
+ const skills=b.skills.map(s=>`<li><b>${E(s["名称"])}（Lv${E(s["解放Lv"])}）</b>：${E(s["説明"])}</li>`).join("");
+ const accessories=b.accessories.map(({item},i)=>`<li><b>補助${i+1}・${E(item["名称"])}</b>：${E(itemEffect(item))}</li>`).join("");
+ return `<details class="build-guide"><summary>このセットの効果と使い方</summary>
+ <p><b>武器「${E(b.weapon["名称"])}」：</b>${E(itemSummary(b.weapon))}</p>
+ <p><b>防具「${E(armorLabel(b))}」：</b>${E(armorEffect)}</p>
+ ${b.quiver?`<p><b>矢筒「${E(b.quiver["名称"])}」：</b>${E(b.quiver["効果"])}</p>`:""}
+ ${b.shield?`<p><b>小盾「${E(b.shield["名称"])}」：</b>${E(itemSummary(b.shield))}</p>`:""}
+ <b>補助装備の効果</b><ul>${accessories}</ul><b>技能の効果</b><ul>${skills}</ul>
+ <p class="muted">STはスタミナ、CDは再使用までの時間です。各ルーンの発動条件と効果は、下の武器・補助装備の「おすすめルーン」を開いて確認できます。装備の全効果・入手方法は各装備の詳細をご覧ください。</p></details>`;
+}
 function renderBuild(b){let effect=b.armor[0]?.["効果"]||"",parts=effect.split(" / "),armorEffect=parts.filter(x=>x.startsWith("2部位")||x.startsWith("4部位")).join(" / ")||effect;return `<article class="build-box"><h3><span class="tag">${E(b.v.category)}</span>${E(b.bname)}：${E(b.v.label)}</h3><p class="muted">技能候補の解放目安：Lv${b.v.level}以下。${E(b.v.note||"")}</p>
+<p class="build-purpose">${E(describeBuild(b))}</p>${buildGuideHtml(b,armorEffect)}
 <div class="equipment"><strong>武器</strong>${itemLine(b.weapon)}${runePlanHtml(b.weaponPlan)}</div>
 ${b.quiver?`<div class="equipment"><strong>弓用の矢筒候補（ルーン付与不可）</strong>${itemLine(b.quiver)}<p class="muted">通常射撃には威力倍率をそのまま反映。戦技では1倍を超える分の20％を反映。発射した矢ごとに装填残数を消費します。</p></div>`:""}
 ${b.shield?`<div class="equipment"><strong>小盾候補（装備条件を確認）</strong>${itemLine(b.shield)}<p class="muted">副手の併用・発動条件はゲーム内で確認してください。</p>${runePlanHtml(b.shieldPlan)}</div>`:""}
 ${b.stages?`<details><summary>同じモブ由来の武器：骨・石・鉄・最終強化</summary>${b.stages.map(itemLine).join("")}</details>`:""}
-<div class="equipment"><strong>防具：${E(armorLabel(b))}（4部位）</strong><div>${b.armor.map(i=>`${icon(i["登録ID"])}<span class="muted">${E(i["名称"].split("・").pop())}</span> `).join("")}</div><div class="muted short armor-summary">${E(armorEffect)}</div><details><summary>防具の詳細</summary><div class="muted description">${E(effect)}${b.armor[0]?.["入手方法"]?`<br><b>入手：</b>${E(b.armor[0]["入手方法"])}`:""}</div></details></div>
+<div class="equipment"><strong>防具：${E(armorLabel(b))}（4部位）</strong><div>${b.armor.map(i=>`${icon(i["登録ID"])}<span class="muted">${E(i["名称"].split("・").pop())}</span> `).join("")}</div><div class="muted armor-summary">${E(armorEffect)}</div><details><summary>防具の全効果・入手方法</summary><div class="muted description">${E(effect)}${b.armor[0]?.["入手方法"]?`<br><b>入手：</b>${E(b.armor[0]["入手方法"])}`:""}</div></details></div>
 <div class="equipment">${accessoryHtml(b.accessories)}</div>
 <details><summary>技能候補 ${b.skills.length}件（Lv${b.v.level}以下）</summary>${b.skills.map(skillLine).join("")}</details>
 <details><summary>代用・別のセットを見る</summary><p class="muted">同じ職業・武器種の別案です。防具や効果、技能Lvは異なります。素材と装備条件はゲーム内で確認してください。</p>${alternativeBuilds(b).map(a=>`<div class="ai-match"><b>${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(armorLabel(a))}（4部位） / 補助：${E(a.acc["名称"])}ほか4点 / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></article>`}
-function legacyHtml(j){const old=RAW.legacy.find(x=>x.job===j.job);if(!old)return "";let alternatives=j.branches.map(([branch])=>builds.find(b=>b.job===j.job&&b.branch===branch&&b.v.label==="はじめてのおつかい装備")).filter(Boolean);return `<details><summary>元HTMLの構成・候補（参考、${old.builds.length}構成）</summary><p class="muted">元の構成には武器の指定がありません。武器を選んでから適性に合うルーンを確認してください。補助5枠とルーンは追加した提案です。高レア装備や技能の条件は再確認してください。</p>${old.builds.map(b=>`<div class="build-box"><h3>${E(b.mode)}</h3><strong>防具</strong>${itemLine(itemByName.get(b.armor))}<strong>補助装備5枠とおすすめルーン</strong>${accessoryHtml(legacyPlan(j,b))}<details><summary>元の技能候補</summary>${b.skills.map(s=>skillById.get(s.id)).filter(Boolean).map(skillLine).join("")}</details><details><summary>元のルーン候補</summary>${b.runes.map(r=>runeById.get(r.id)).filter(Boolean).map(r=>runeLine(r)).join("")}</details><details><summary>代用・別のセットを見る</summary><p class="muted">元の構成には武器の指定がないため、武器種ごとの別案です。効果や装備条件は異なります。</p>${alternatives.map(a=>`<div class="ai-match"><b>${E(a.bname)}：${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(a.armor[0]["名称"].split("・")[0])}（4部位） / 補助：${E(a.acc["名称"])} / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></div>`).join("")}<details><summary>元の防具・補助装備候補</summary>${[...old.armor_candidates,...old.sub_candidates].map(i=>itemByName.get(i.name)).filter(Boolean).map(itemLine).join("")}</details></details>`}
+function legacyHtml(j){const old=RAW.legacy.find(x=>x.job===j.job);if(!old)return "";let alternatives=j.branches.map(([branch])=>builds.find(b=>b.job===j.job&&b.branch===branch&&b.v.label==="はじめてのおつかい装備")).filter(Boolean);return `<details><summary>元HTMLの構成・候補（参考、${old.builds.length}構成）</summary><p class="muted">元の構成には武器の指定がありません。武器を選んでから適性に合うルーンを確認してください。補助5枠とルーンは追加した提案です。高レア装備や技能の条件は再確認してください。</p>${old.builds.map(b=>`<div class="build-box"><h3>${E(b.mode)}</h3><p class="build-purpose">「${E(b.mode)}」を想定した${E(j.job)}の元構成案です。防具「${E(b.armor)}」と補助装備「${E(b.sub_equip)}」を軸に、下の技能・ルーン候補を検討します。武器種は指定されていないため、選んだ武器に合う技能とルーンを確認してください。</p><strong>防具</strong>${itemLine(itemByName.get(b.armor))}<strong>補助装備5枠とおすすめルーン</strong>${accessoryHtml(legacyPlan(j,b))}<details><summary>元の技能候補</summary>${b.skills.map(s=>skillById.get(s.id)).filter(Boolean).map(skillLine).join("")}</details><details><summary>元のルーン候補</summary>${b.runes.map(r=>runeById.get(r.id)).filter(Boolean).map(r=>runeLine(r)).join("")}</details><details><summary>代用・別のセットを見る</summary><p class="muted">元の構成には武器の指定がないため、武器種ごとの別案です。効果や装備条件は異なります。</p>${alternatives.map(a=>`<div class="ai-match"><b>${E(a.bname)}：${E(a.v.label)}</b><div class="muted">武器：${E(a.weapon["名称"])} / 防具：${E(a.armor[0]["名称"].split("・")[0])}（4部位） / 補助：${E(a.acc["名称"])} / 技能Lv${a.v.level}以下</div><button type="button" class="ai-reset" data-alternative-id="${E(buildId(a))}">このセットを見る</button></div>`).join("")}</details></div>`).join("")}<details><summary>元の防具・補助装備候補</summary>${[...old.armor_candidates,...old.sub_candidates].map(i=>itemByName.get(i.name)).filter(Boolean).map(itemLine).join("")}</details></details>`}
 function render(){const q=search.value.trim().toLowerCase();let shown=builds.filter(b=>(!aiSelection||aiSelection.has(buildId(b)))&&(current==="ALL"||current===b.job)&&(!category.value||b.v.category===category.value)&&(!q||JSON.stringify(b).toLowerCase().includes(q)));let total=Math.max(1,Math.ceil(shown.length/pageSize));pageIndex=Math.min(pageIndex,total-1);let visible=shown.slice(pageIndex*pageSize,(pageIndex+1)*pageSize);document.getElementById("count").textContent=shown.length+" / "+builds.length+" 構成";content.innerHTML=(aiSelection?`<p>選んだセット <button class="ai-reset" id="aiReset">全セットに戻る</button></p>`:"")+ (jobs.map(j=>{let arr=visible.filter(b=>b.job===j.job);if(!arr.length)return "";return `<section class="job-card"><div class="job-header"><span class="job-title">${E(j.job)}</span><span class="job-role">${E(j.role)} / このページに${arr.length}構成</span></div><div class="builds-grid">${arr.map(renderBuild).join("")}</div>${!q&&!category.value&&!aiSelection?legacyHtml(j):""}</section>`}).join("")||`<div class="empty-state">該当する構成はありません。</div>`);
 pager.innerHTML=shown.length?`<button data-page="${pageIndex-1}" ${pageIndex===0?"disabled":""}>前へ</button><span>${pageIndex+1} / ${total} ページ</span><button data-page="${pageIndex+1}" ${pageIndex===total-1?"disabled":""}>次へ</button>`:""}
 function renderCatalog(){const q=search.value.trim().toLowerCase();const includes=o=>!q||JSON.stringify(o).toLowerCase().includes(q);let relevant=RAW.items.filter(i=>["戦闘装備","砂海の武器","モブ派生武器","モブ派生防具","補助装備"].includes(i["分類"])&&includes(i));let ss=RAW.skills.filter(s=>(current==="ALL"||s["職業"]===current)&&includes(s));let rr=RAW.runes.filter(includes);document.getElementById("catalogBody").innerHTML=`<details><summary>装備 ${relevant.length}件</summary><div class="catalog-list">${relevant.map(itemLine).join("")}</div></details><details><summary>技能 ${ss.length}件</summary><div class="catalog-list">${ss.map(skillLine).join("")}</div></details><details><summary>ルーン ${rr.length}件</summary><div class="catalog-list">${rr.map(r=>runeLine(r)).join("")}</div></details>`}
@@ -638,7 +691,7 @@ aiForm.addEventListener("submit",async e=>{e.preventDefault();let question=aiQue
  aiReply.textContent=result.answer;let matched=result.matches.filter(m=>m&&typeof m.id==="string"&&buildsById.has(m.id)&&typeof m.reason==="string").slice(0,3);
  const proposal=result.proposal?renderAiProposal(result.proposal,question):null;
  if(proposal)aiPlan.innerHTML=proposal;
- aiMatches.innerHTML=(matched.length?`<p class="muted">参考になる既存セット（AI案とは装備・ルーンが異なる場合があります）</p>`:"")+matched.map(m=>{let b=buildsById.get(m.id);let pair=(item,plan,label)=>`<div class="ai-pair">${itemIcon(item)}<span>${E(label)}：${E(item["名称"])}<br><span class="muted">ルーン：${plan.entries.map(x=>E(x.rune["名称"])).join("・")}${plan.entries.some(x=>x.warning)?"（発動上限に注意）":""}</span></span></div>`;return `<div class="ai-match"><b>${E(b.job)}：${E(b.v.label)}</b><div class="muted">${E(m.reason)}<br>技能候補の解放目安：Lv${E(b.v.level)}以下。入手条件も確認してください。</div><details ${/補助|装具|アクセ|ルーン/.test(question)?"open":""}><summary>武器・補助5枠のルーンを見る</summary>${pair(b.weapon,b.weaponPlan,"武器")}${b.shield?pair(b.shield,b.shieldPlan,"小盾"):""}${b.accessories.map(({item,runePlan},i)=>pair(item,runePlan,"補助"+(i+1))).join("")}<p class="muted">補助枠は現在の職業Lv3・10・20・30・40で解放。発動条件の詳細はセットをご覧ください。</p></details><button type="button" data-build-id="${E(m.id)}">このセットを見る</button></div>`}).join("");
+ aiMatches.innerHTML=(matched.length?`<p class="muted">参考になる既存セット（AI案とは装備・ルーンが異なる場合があります）</p>`:"")+matched.map(m=>{let b=buildsById.get(m.id);let pair=(item,plan,label)=>`<div class="ai-pair">${itemIcon(item)}<span>${E(label)}：${E(item["名称"])}<br><span class="muted">ルーン：${plan.entries.map(x=>E(x.rune["名称"])).join("・")}${plan.entries.some(x=>x.warning)?"（発動上限に注意）":""}</span></span></div>`;return `<div class="ai-match"><b>${E(b.job)}：${E(b.v.label)}</b><div class="muted">${E(m.reason)}<br>技能候補の解放目安：Lv${E(b.v.level)}以下。入手条件も確認してください。</div><p class="build-purpose">${E(describeBuild(b))}</p><details ${/補助|装具|アクセ|ルーン/.test(question)?"open":""}><summary>武器・補助5枠のルーンを見る</summary>${pair(b.weapon,b.weaponPlan,"武器")}${b.shield?pair(b.shield,b.shieldPlan,"小盾"):""}${b.accessories.map(({item,runePlan},i)=>pair(item,runePlan,"補助"+(i+1))).join("")}<p class="muted">補助枠は現在の職業Lv3・10・20・30・40で解放。発動条件の詳細はセットをご覧ください。</p></details><button type="button" data-build-id="${E(m.id)}">このセットを見る</button></div>`}).join("");
  aiStatus.textContent=typeof result.proposalWarning==="string"&&result.proposalWarning?result.proposalWarning:result.proposal&&!proposal?"AIの提案を表示できません。ページを更新して再度お試しください。":!proposal&&/補助|装具|アクセ|ルーン|構成|セット/.test(question)?"AIの個別提案はありません。条件を変えてもう一度お試しください。":!matched.length&&proposal?"参考になる既存セットは見つかりませんでした。":!matched.length?"参考になる既存セットはありません。":"";
  }catch(err){aiStatus.textContent=err.name==="TimeoutError"?"時間がかかりすぎました。もう一度お試しください。":(err.message||"AI検索に失敗しました。")}
  finally{aiSubmit.disabled=false}});
