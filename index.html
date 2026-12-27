@@ -202,6 +202,7 @@ details table{table-layout:auto}td{overflow-wrap:anywhere}.catalog-list{max-heig
 .ai-form{display:grid;gap:8px}.ai-form textarea{width:100%;min-height:70px;resize:vertical;border:1px solid #8da7c2;border-radius:6px;padding:8px;font:inherit;color:#172943}
 .ai-form button,.ai-match button,.ai-reset{border:0;border-radius:6px;background:#175b94;color:white;padding:8px 12px;cursor:pointer}.ai-form button:disabled{opacity:.55;cursor:wait}
 .ai-reply{white-space:pre-wrap;overflow-wrap:anywhere}.ai-match{border:1px solid #c7d4e4;border-radius:7px;padding:8px;margin:8px 0}.ai-match button{margin-top:5px}
+.ai-pair{display:flex;align-items:flex-start;gap:4px;margin:5px 0}.ai-pair .icon{width:24px;height:24px;flex:none}
 @media(max-width:480px){
   .ai-widget{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
   .ai-toggle{width:60px;height:60px;padding:0;border-radius:50%;display:grid;place-items:center}
@@ -466,7 +467,7 @@ aiForm.addEventListener("submit",async e=>{e.preventDefault();let question=aiQue
  try{let response=await fetch(AI_ENDPOINT+"/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question}),signal:AbortSignal.timeout(105000)});let result=await response.json();if(!response.ok)throw new Error(typeof result.error==="string"?result.error:"AI検索に失敗しました。");
  if(typeof result.answer!=="string"||!Array.isArray(result.matches))throw new Error("回答の形式が正しくありません。");
  aiReply.textContent=result.answer;let matched=result.matches.filter(m=>typeof m.id==="string"&&buildsById.has(m.id)&&typeof m.reason==="string").slice(0,3);
- aiMatches.innerHTML=matched.map(m=>{let b=buildsById.get(m.id);return `<div class="ai-match"><b>${E(b.job)}：${E(b.v.label)}</b><div class="muted">${E(m.reason)}</div><button type="button" data-build-id="${E(m.id)}">このセットを見る</button></div>`}).join("");
+ aiMatches.innerHTML=matched.map(m=>{let b=buildsById.get(m.id);let pair=(item,rune,label)=>`<div class="ai-pair">${itemIcon(item)}<span>${E(label)}：${E(item["名称"])}<br><span class="muted">ルーン：${E(rune["名称"])}</span></span></div>`;return `<div class="ai-match"><b>${E(b.job)}：${E(b.v.label)}</b><div class="muted">${E(m.reason)}</div><details ${/補助|装具|アクセ|ルーン/.test(question)?"open":""}><summary>武器・補助5枠のルーンを見る</summary>${pair(b.weapon,b.runes[0],"武器")}${b.shield?pair(b.shield,shieldRune(b),"小盾"):""}${b.accessories.map(({item,rune},i)=>pair(item,rune,"補助"+(i+1))).join("")}<p class="muted">補助枠は現在の職業Lv3・10・20・30・40で解放。ルーンは候補です。</p></details><button type="button" data-build-id="${E(m.id)}">このセットを見る</button></div>`}).join("");
  aiStatus.textContent=matched.length?"":"該当するセットが見つかりませんでした。";
  }catch(err){aiStatus.textContent=err.name==="TimeoutError"?"時間がかかりすぎました。もう一度お試しください。":(err.message||"AI検索に失敗しました。")}
  finally{aiSubmit.disabled=false}});
